@@ -1,0 +1,15 @@
+bin/
+obj/
+publish/
+.vs/
+.vscode/
+*.user
+*.suo
+.env
+*.part
+*.py[cod]
+__pycache__/
+.venv/
+run-*/
+Thumbs.db
+.DS_Store
