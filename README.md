@@ -1,49 +1,58 @@
 # Linkflow
 
-**Download one file over several internet connections on Windows.**
+[Download for Windows x64](https://github.com/Joyboyrobot7/Linkflow/releases/latest/download/Linkflow-1.0.0-win-x64.zip) · [Browse the C# app](Linkflow) · [Browse the Python version](python) · [Download the source](https://github.com/Joyboyrobot7/Linkflow/archive/refs/heads/main.zip)
 
-This is my first official GitHub project after my fifth semester, when I studied data structures. It started with a question I had about my own PC. If one connection gives me 50 Mbps and another gives me 5 Mbps, why should the second one sit idle while I download a large file?
+Linkflow is my first official GitHub project. I started it after my fifth semester, when I’d just finished studying data structures. I wanted to see if I could use something from class to solve a problem on my own PC.
 
-Splitting the file in half sounds fair until you picture the faster connection finishing its half and waiting for the slower one. That's where the idea of a queue from class came in. Each connection takes a small piece. Whichever one finishes first can go back for more.
+Say I’m downloading a big file over a 50 Mbps connection and I have another 5 Mbps connection available. Could I put both to work on the same file?
 
-![Linkflow showing an active download across two simulated connections](docs/linkflow.png)
+One thing I figured out pretty quickly was that splitting the file in half would leave the faster connection waiting around. So Linkflow hands out small pieces instead. Each time a connection finishes one, it takes another. That way I don’t have to tell the app which connection is faster.
 
-*The C# desktop app during a local test. Both connections in this screenshot are simulated.*
+![Linkflow downloading a file across two simulated connections](docs/linkflow.png)
 
-## Try it on Windows
+*The Windows app during a local test with two simulated connections.*
 
-Connect two independent sources, such as Wi-Fi and a phone using USB tethering. You can also start with just one. Check the selected adapters before downloading because mobile data may cost money.
+## Run the Windows app
 
-| Version | What you get | Run from the repository root |
+1. [Download the Windows ZIP](https://github.com/Joyboyrobot7/Linkflow/releases/latest/download/Linkflow-1.0.0-win-x64.zip), extract it and open **Linkflow.exe**. The .NET runtime is included. This build is unsigned.
+2. Choose the connections you want to use. Wi-Fi and a phone connected by USB tethering are one way to try it. Check the switches before starting, especially if you pay for mobile data.
+3. Paste a direct HTTP or HTTPS file link, choose a folder and click **Start download**. When it finishes, **Last file** shows how much each connection contributed.
+
+I originally wanted to join two Wi-Fi networks with my laptop’s built-in adapter. It could see several networks, but it could only stay connected to one. If your adapter works like mine, you’ll need another adapter or a different type of connection for the second link.
+
+## Where the queue comes in
+
+The part I found most interesting was what happens when a connection drops halfway through a piece.
+
+The [download engine](Linkflow/Core/Transfer.cs) keeps a counter for the next unclaimed byte. If a connection drops, its unfinished piece goes into a first-in, first-out queue. The next available worker checks that queue before asking for new work. A lock keeps two workers from claiming the same piece.
+
+Each piece has a starting position in the file, so it can go straight to the right place even if the pieces arrive out of order. The app checks the byte ranges and file version before combining them. If the publisher provides a SHA-256 checksum, you can enter it to verify the finished file too.
+
+## Run from source
+
+I started with C# and WPF for the Windows app. It has a Wi-Fi scanner, saved network selection and a live speed graph. The Python version uses a deque, a dictionary and a thread pool, with a choice of desktop or command-line controls.
+
+Run these commands from the repository folder on Windows.
+
+| Version | Requirements | Command |
 | --- | --- | --- |
-| [Python desktop](python/desktop.py) | Select adapters, choose a destination and check progress | `py -3 python/desktop.py` |
-| [Python command line](python/linkflow.py) | List interfaces and choose them by index | `py -3 python/linkflow.py --list` |
-| [C# desktop](Linkflow) | Scan Wi-Fi, connect saved networks and see a live speed graph | `dotnet run --project Linkflow/Linkflow.csproj -c Release` |
+| [C# desktop](Linkflow) | .NET 10 SDK | `dotnet run --project Linkflow/Linkflow.csproj -c Release` |
+| [Python desktop](python/desktop.py) | Python 3.11+ with Tkinter | `py -3 python/desktop.py` |
+| [Python command line](python/linkflow.py) | Python 3.11+ | `py -3 python/linkflow.py --list` |
 
-Use Python 3.11 or newer with Tkinter for the Python desktop version. It uses the standard library and Windows PowerShell. The C# app uses WPF and the .NET 10 SDK. See the [Windows build guide](BUILD.md) and [desktop instructions](Quick-start.txt).
-
-Paste a **direct file link** into either app. For the Python command line, replace the sample address and adapter numbers below with your own. If you omit `--use`, all eligible connections are selected.
+The Python command above lists your adapter numbers. Replace the example numbers and URL below with your own. If you leave out `--use`, the app selects all eligible connections.
 
 ```powershell
-py -3 python/linkflow.py --list
 py -3 python/linkflow.py "https://example.org/file.zip" -o file.zip --use 4 --use 12
 ```
 
-## How the project took shape
+[Build instructions](BUILD.md) · [Windows user guide](Quick-start.txt) · [How the test server works](tests/fixture.md)
 
-1. **Find the connections.** The first problem was hardware. My built-in Wi-Fi adapter could scan many networks but could only join one at a time. The [Windows network code](Linkflow/Core/Links.cs) finds adapters with an IPv4 gateway and binds each connection to a specific interface.
-2. **Give each connection a piece.** The [download engine](Linkflow/Core/Transfer.cs) asks for a single byte to see whether the server supports partial requests. A shared counter tracks the next available byte. Each worker claims a range and writes it at the correct offset, so pieces can arrive in any order.
-3. **Handle a connection dropping out.** A first-in, first-out queue holds unfinished ranges. A working connection takes those pieces before starting new ones. A lock prevents two workers from claiming the same piece. The queue only needs space for retries, even for a very large file.
-4. **Check the result.** Before combining pieces, the app checks what range came back and whether it belongs to the same version of the file. Both apps can also verify a SHA-256 checksum supplied by the publisher.
-5. **Make it usable.** The original C# app shows how much each adapter contributed. I added a [Python version](python/linkflow.py) so the same idea can be explored with a deque, a dictionary and a thread pool.
+## What I tested
 
-I used OpenAI Codex to help implement and test both versions. I organized the initial source upload into steps so the commit history is easy to follow.
+In one 8 MiB test, the faster simulated connection handled **5.875 MiB** and the slower one handled **2.125 MiB**. In another test, one connection dropped and the other finished the file. Both files matched the expected checksum.
 
-## What the tests showed
-
-In one 8 MiB local test, the faster simulated link downloaded **5.875 MiB** and the slower one **2.125 MiB**. When one link was deliberately interrupted in a separate run, the other finished the file. The final SHA-256 matched in both cases.
-
-The [local test server](tests/fixture.md) can also return a changed file version, an incorrect byte range or a login page. Run the two suites separately on Windows with Python and the .NET SDK installed.
+The 15 C# cases and 8 Python tests passed. Both versions also downloaded a small file over real Wi-Fi. I still want to measure how much time I can save with two separate internet providers.
 
 ```powershell
 py -3 python/test_linkflow.py
@@ -52,11 +61,9 @@ dotnet run -c Release
 Pop-Location
 ```
 
-The C# suite passed 15 cases and the Python suite passed 8 tests. Both implementations also downloaded a small HTTPS file over real Wi-Fi. Measuring speed across two independent internet providers is still on my list.
+## A few limits
 
-## Limits worth knowing
-
-- Linkflow handles direct HTTP and HTTPS downloads started inside the app. It leaves other applications and Windows routing unchanged. It uses Windows DNS and direct IPv4 connections without your browser cookies or system proxy.
-- If a server cannot serve compatible byte ranges, Linkflow can fall back to one connection. The Python version needs a strong ETag for parallel transfers. C# can also use an expected SHA-256 when the server has no strong ETag.
-- Two connections to the same router can share one internet speed limit. Server throttling, extra requests and retries also affect the result. A 50 Mbps link plus a 5 Mbps link does not guarantee 55 Mbps.
-- Canceling discards the unfinished file. Resuming across app restarts is a feature I'd like to add.
+- Linkflow only handles downloads started in the app. It uses direct IPv4 connections without browser cookies or the system proxy.
+- Some servers won’t let you download separate parts of a file. In that case, Linkflow can use a single connection.
+- Wi-Fi and Ethernet connected to the same router often share a speed limit. Two connections don’t guarantee twice the speed.
+- Canceling removes the partial file. I’d like to add a way to resume after closing the app.
