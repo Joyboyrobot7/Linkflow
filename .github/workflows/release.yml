@@ -1,0 +1,68 @@
+name: Publish Linkflow for Windows
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Package the desktop app and runtime notices
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          [xml]$project = Get-Content Linkflow/Linkflow.csproj -Raw
+          $version = $project.Project.PropertyGroup.Version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a numeric project version' }
+          $zip = "Linkflow-$version-win-x64.zip"
+          dotnet publish Linkflow/Linkflow.csproj -c Release -o dist/Linkflow -p:DebugType=None -p:DebugSymbols=false
+          if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
+          $assets = Get-Content Linkflow/obj/project.assets.json -Raw | ConvertFrom-Json -AsHashtable
+          $packages = @($assets.packageFolders.Keys)[0]
+          function Get-RuntimePackage([string]$package) {
+            $deps = $assets.project.frameworks.Values.downloadDependencies
+            $versionText = ($deps | Where-Object name -eq $package | Select-Object -First 1).version
+            $runtimeVersion = ($versionText -replace '^[\[\(]', '' -split '[,\]\)]')[0].Trim()
+            if (!$runtimeVersion) { throw "Missing runtime pack $package" }
+            Join-Path $packages "$package/$runtimeVersion"
+          }
+          $core = Get-RuntimePackage 'Microsoft.NETCore.App.Runtime.win-x64'
+          $desktop = Get-RuntimePackage 'Microsoft.WindowsDesktop.App.Runtime.win-x64'
+          Copy-Item "$core/LICENSE.TXT" dist/Linkflow/DotNet-LICENSE.txt
+          Copy-Item "$core/THIRD-PARTY-NOTICES.TXT" dist/Linkflow/
+          Copy-Item "$desktop/LICENSE" dist/Linkflow/WindowsDesktop-LICENSE.txt
+          Copy-Item Quick-start.txt dist/Linkflow/
+          if (!(Test-Path dist/Linkflow/Linkflow.exe)) { throw 'Missing executable' }
+          Compress-Archive -Path dist/Linkflow -DestinationPath $zip
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "VERSION=$version" >> $env:GITHUB_ENV
+          "ARCHIVE=$zip" >> $env:GITHUB_ENV
+          @"
+          This is my first Windows download manager. Linkflow can split one file across several connections and pick up unfinished pieces if one drops.
+
+          **Download $zip**, extract the folder, and open **Linkflow.exe**. The unsigned Windows x64 app includes its .NET runtime and quick-start guide. Choose your adapters carefully if you use mobile data.
+
+          The source archives contain both the C# and Python versions and their tests.
+
+          **SHA-256** for the Windows ZIP
+
+              $digest
+          "@ | Set-Content release.md
+      - name: Publish a new version without replacing existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create "v$env:VERSION" "$env:ARCHIVE" --target "$env:GITHUB_SHA" --title "Linkflow $env:VERSION for Windows" --notes-file release.md
