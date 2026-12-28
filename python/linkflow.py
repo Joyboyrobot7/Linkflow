@@ -81,7 +81,8 @@ def dial(link: Link):
 
 @contextmanager
 def request(link, url, start=None, end=None, tag=None):
-    headers = {"Accept-Encoding": "identity", "User-Agent": "Linkflow-Python/1.0"}
+    headers = {"Accept-Encoding": "identity", "User-Agent": "Linkflow-Python/1.0",
+               "Connection": "close"}
     if start is not None:
         headers["Range"] = f"bytes={start}-{end}"
     if tag:
@@ -94,6 +95,7 @@ def request(link, url, start=None, end=None, tag=None):
         conn = client(parts.hostname, parts.port, timeout=15)
         # Retain Python's hostname checks, TLS verification and SNI.
         conn._create_connection = dial(link)
+        response = None
         try:
             try:
                 path = (parts.path or "/") + ("?" + parts.query if parts.query else "")
@@ -117,6 +119,8 @@ def request(link, url, start=None, end=None, tag=None):
             yield response, url
             return
         finally:
+            if response is not None:
+                response.close()
             conn.close()
     raise NetworkError("Too many redirects")
 

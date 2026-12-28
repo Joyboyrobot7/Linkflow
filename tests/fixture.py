@@ -23,6 +23,13 @@ stats = {}
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def handle(self):
+        try:
+            super().handle()
+        except ConnectionResetError:
+            # Clients intentionally abandon rejected probes and canceled streams.
+            self.close_connection = True
+
     def log_message(self, *args):
         pass
 
