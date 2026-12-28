@@ -1,0 +1,79 @@
+LINKFLOW    /    Windows 11 x64
+Multi-connection file downloads
+
+START HERE
+
+1. Open Linkflow.exe. The app includes its runtime. No installer is needed.
+
+2. Keep Wi-Fi connected. Add an independent source before downloading.
+
+   • Connect Ethernet to another router with a separate internet service.
+   • Connect a phone via USB and enable USB tethering using mobile data.
+   • Plug in a second Wi-Fi adapter and use it to join a different network.
+
+   On a single-station Wi-Fi adapter, connecting to a different network replaces the current connection. Use separate adapters to stay connected to both.
+
+3. Check Connections. The list refreshes every five seconds while idle.
+   IPv4 adapters with gateways start selected, including metered links.
+   Turn off any you do not want to use. An address and gateway alone do
+   not guarantee that the network can reach the file server.
+
+4. In your browser, right-click a download link and copy its link address.
+   Paste or drag the direct HTTP or HTTPS link into Linkflow. The folder
+   defaults to Downloads. Leave File name blank to use the server's name.
+   If the publisher supplies a SHA-256 checksum, you can enter it under
+   Verify SHA-256. A failed verification discards the file.
+
+5. Click Start download. The connection list shows live speed and data
+   received. The graph shows combined megabits per second. After completion,
+   Last file shows how much of the finished file each adapter supplied.
+   Click Show file to find the result in File Explorer.
+
+CHECK THE RESULT
+
+Try a large file from a trusted source with only the faster adapter selected,
+then repeat with both selected. Compare elapsed times and contributions.
+Existing files are preserved by adding a number to the next file name.
+
+A 50 Mbps link plus a 5 Mbps link has a theoretical total of 55 Mbps
+(6.875 MB/s). Overhead, server limits and slower connections can reduce the
+gain. Wi-Fi and Ethernet to one router usually share one internet plan.
+
+WI-FI NETWORKS
+
+Open Wi-Fi networks to scan. Choose Connect for a saved network on the
+intended adapter. Switching requires confirmation. For a new network, use
+Set up and join through Windows, then scan again. Windows may require
+location access for scanning. Linkflow never asks for Wi-Fi passwords.
+
+WHAT TO EXPECT
+
+• Linkflow handles one file at a time inside this app. It leaves Windows
+  routes and other apps alone. It uses direct IPv4 connections and Windows
+  DNS. It does not use browser cookies or your system proxy. Check your
+  VPN requirements and data plan before selecting physical interfaces.
+• Parallel download needs a server that returns matching byte ranges with
+  a known total size and a strong file version tag (ETag). You can supply
+  a trusted SHA-256 to allow splitting without a strong tag.
+• Another working adapter can take over a failed range. If ranges are
+  unavailable or inconsistent, the file can restart on a single stream.
+  Retries can use extra data. Choose your adapters before pressing Start.
+• A page requiring sign-in or a browser-generated blob link may only work
+  in the browser. Use a direct download link when available.
+• Cancel discards the temporary file. There is no resume after closing.
+  A power loss may leave a .linkflow-*.part file in the destination.
+• Linkflow marks Internet downloads on supported file systems. It never
+  opens a downloaded file automatically. Use trusted file sources.
+  Linkflow is a locally built, unsigned application.
+
+TECHNICAL REFERENCES
+
+Windows dual-station Wi-Fi support
+https://learn.microsoft.com/en-us/windows/win32/nativewifi/dual-sta-query-config
+
+Windows outgoing interface selection (IP_UNICAST_IF)
+https://learn.microsoft.com/en-us/windows/win32/winsock/ipproto-ip-socket-options
+
+HTTP range requests and validating partial responses
+https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.7.3
+
